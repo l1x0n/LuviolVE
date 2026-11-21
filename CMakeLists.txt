@@ -35,11 +35,16 @@ add_executable(luviolVE WIN32
     src/editorUI.cpp
     src/editorController.cpp
     src/player.cpp
+    src/demuxer.cpp
     src/videoDecoder.cpp
     src/videoRenderer.cpp
+    src/audioDecoder.cpp
     src/fileDialog.cpp
 )
 target_compile_options(luviolVE PRIVATE -Wall -Wextra -Wpedantic)
 target_include_directories(luviolVE PRIVATE include)
 
 target_link_libraries(luviolVE PRIVATE glad imgui PkgConfig::ffmpeg SDL3::SDL3)
+
+include(cmake/Sanitizers.cmake)
+enable_sanitizer(luviolVE)
