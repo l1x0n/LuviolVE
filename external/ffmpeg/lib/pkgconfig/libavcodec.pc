@@ -1,0 +1,14 @@
+prefix=/d/LuviolVE/external/ffmpeg
+exec_prefix=${prefix}
+libdir=/d/LuviolVE/external/ffmpeg/lib
+includedir=/d/LuviolVE/external/ffmpeg/include
+
+Name: libavcodec
+Description: FFmpeg codec library
+Version: 63.1.102
+Requires: 
+Requires.private: libavutil >= 61.1.102
+Conflicts:
+Libs: -L${libdir}  -lavcodec 
+Libs.private: -lm -latomic -lx264 -lole32 -luser32
+Cflags: -I${includedir}

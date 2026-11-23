@@ -1,0 +1,14 @@
+prefix=/d/LuviolVE/external/ffmpeg
+exec_prefix=${prefix}
+libdir=/d/LuviolVE/external/ffmpeg/lib
+includedir=/d/LuviolVE/external/ffmpeg/include
+
+Name: libswresample
+Description: FFmpeg audio resampling library
+Version: 7.1.102
+Requires: 
+Requires.private: libavutil >= 61.1.102
+Conflicts:
+Libs: -L${libdir}  -lswresample 
+Libs.private: -lm -latomic
+Cflags: -I${includedir}

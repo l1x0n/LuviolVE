@@ -1,0 +1,14 @@
+prefix=/d/LuviolVE/external/ffmpeg
+exec_prefix=${prefix}
+libdir=/d/LuviolVE/external/ffmpeg/lib
+includedir=/d/LuviolVE/external/ffmpeg/include
+
+Name: libavdevice
+Description: FFmpeg device handling library
+Version: 63.1.102
+Requires: 
+Requires.private: libavformat >= 63.1.102, libavcodec >= 63.1.102, libavutil >= 61.1.102
+Conflicts:
+Libs: -L${libdir}  -lavdevice 
+Libs.private: -lm -latomic
+Cflags: -I${includedir}
