@@ -5,105 +5,97 @@
 namespace lvlve
 {
 
-VideoDecoder::VideoDecoder(const std::string& videoPath)
-{
-    if (avformat_open_input(&formatContext, videoPath.c_str() , nullptr, nullptr) < 0)
-    {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Error",
-            "Video open falied", nullptr);
-        throw std::runtime_error("Video open failed: " + videoPath);   
-    }    
-    if (avformat_find_stream_info(formatContext, nullptr) < 0)
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Error",
-            "Find video info failed", nullptr);
-    
-    
-    videoStream = formatContext->streams[av_find_best_stream(formatContext,
-        AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0)];
-    
-    {
+VideoDecoder::VideoDecoder(const AVStream* stream,
+    std::unique_ptr<PacketRingBuffer>& newVideoBuffer)
+    : videoStream(stream),
+      videoBuffer(newVideoBuffer),
+      packet(nullptr),
+      frame(av_frame_alloc())
+{   
     const AVCodec* codec = avcodec_find_decoder(videoStream->codecpar->codec_id);
+    if (!codec)
+        return;
     codecContext = avcodec_alloc_context3(codec);
-    avcodec_parameters_to_context(codecContext, videoStream->codecpar);
+    int ret = avcodec_parameters_to_context(codecContext, videoStream->codecpar);
+    if (ret < 0)
+        return;
     codecContext->thread_count = 0;
-    avcodec_open2(codecContext, codec, nullptr);
-    }
-
-    packet = av_packet_alloc();
-    frame = av_frame_alloc();
+    ret = avcodec_open2(codecContext, codec, nullptr);
+    if (ret < 0)
+        return;
+    if (!frame || !packet)
+        return;
+    isFlushing = false;
 }
 
 VideoDecoder::~VideoDecoder()
 {
     av_frame_free(&frame);
-    av_packet_free(&packet);
     avcodec_free_context(&codecContext);
-    avformat_close_input(&formatContext);
 }
 
-AVFrame* VideoDecoder::getNextFrame() 
+VDECODER_RET VideoDecoder::getNextFrame(bool fileEnded, AVFrame*& desFrame) 
 {
     while (true)
     {   
         int ret = avcodec_receive_frame(codecContext, frame);
         if (ret == 0)
         {
-            if (target_ts != AV_NOPTS_VALUE)
+            if (targetTS != AV_NOPTS_VALUE)
             {           
                 int64_t ts = frame->best_effort_timestamp;
-                if (ts != AV_NOPTS_VALUE && ts < target_ts)
+                if (ts != AV_NOPTS_VALUE && ts < targetTS)
                     continue;
-                target_ts = AV_NOPTS_VALUE;
-                return frame;
+                targetTS = AV_NOPTS_VALUE;
+                desFrame = frame;
+                return VDECODER_RET::SUCCESSFULLY;
             }
-            return frame;
-        }    
-        if (ret != AVERROR(EAGAIN))
-        {
-            if (ret == AVERROR_EOF)
-                return nullptr;
-            if (ret < 0)
-            {
-                char errbuf[AV_ERROR_MAX_STRING_SIZE];
-                av_strerror(ret, errbuf, sizeof(errbuf));
-                // logging (future function)
-                return nullptr;  
-            }  
-        }              
-        ret = av_read_frame(formatContext, packet);
-        if (ret < 0)
-        {   
-            if (ret == AVERROR_EOF)
-                avcodec_send_packet(codecContext, nullptr);
-            else
-            {
-                char errbuf[AV_ERROR_MAX_STRING_SIZE];
-                av_strerror(ret, errbuf, sizeof(errbuf));
-                // logging (future function)
-            }
-            continue;
-        }
-        if (packet->stream_index == videoStream->index)
-        {
-            ret = avcodec_send_packet(codecContext, packet);
-            if (ret < 0)
-            {
-                char errbuf[AV_ERROR_MAX_STRING_SIZE];
-                av_strerror(ret, errbuf, sizeof(errbuf));
-                // logging (future function)
-            } 
+            desFrame = frame;
+            return VDECODER_RET::SUCCESSFULLY;
         } 
-        av_packet_unref(packet);      
+        if (ret == AVERROR_EOF)
+            {
+                desFrame = nullptr;
+                return VDECODER_RET::END_OF_FILE;
+            }   
+        if (ret != AVERROR(EAGAIN))
+                return VDECODER_RET::OTHER_ERRORS;   
+
+        if (!packet)
+        {
+            if (!videoBuffer->tryRead(packet))
+            {
+                if (fileEnded)
+                {   
+                    if (!isFlushing)
+                    {
+                        avcodec_send_packet(codecContext, nullptr);
+                        isFlushing = true;
+                    }
+                    continue;
+                }
+                return VDECODER_RET::BUFFER_IS_EMPTY;
+            }
+        }
+
+        ret = avcodec_send_packet(codecContext, packet.get());
+        if (ret == 0)
+            packet = nullptr;  
+        else if (ret != AVERROR(EAGAIN))
+        {
+            packet = nullptr;
+            return VDECODER_RET::OTHER_ERRORS;
+        }                 
     }
 }
 
-void VideoDecoder::seek(double t)
+void VideoDecoder::setTargetTS(int64_t ts)
 {
-    target_ts = av_rescale_q((static_cast<int64_t>(t * AV_TIME_BASE)), AV_TIME_BASE_Q, videoStream->time_base);
-    int ret = avformat_seek_file(formatContext, videoStream->index, INT64_MIN, target_ts, target_ts, 0);
-    if (ret < 0)
-        return;
+    targetTS = av_rescale_q(ts, AV_TIME_BASE_Q, videoStream->time_base);
     avcodec_flush_buffers(codecContext);
+    isFlushing = false;
+    packet = nullptr;
+    av_frame_unref(frame);
 }
 
 }

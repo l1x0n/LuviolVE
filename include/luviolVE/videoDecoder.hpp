@@ -1,5 +1,6 @@
 #pragma once
 
+#include <luviolVE/packet.hpp>
 #include <string>
 
 extern "C"
@@ -12,27 +13,38 @@ extern "C"
 namespace lvlve
 {
 
+enum class VDECODER_RET
+{
+    END_OF_FILE,
+    OTHER_ERRORS,
+    BUFFER_IS_EMPTY,
+    SUCCESSFULLY,
+    DEFAULT
+};
+
+
 class VideoDecoder
 {
 public:
-    VideoDecoder(const std::string& videoPath);
+    VideoDecoder(const AVStream* stream,
+        std::unique_ptr<PacketRingBuffer>& newVideoBuffer);
     ~VideoDecoder();
     VideoDecoder(const VideoDecoder&) = delete;
     VideoDecoder& operator=(const VideoDecoder&) = delete;
     
-    AVFrame* getNextFrame();
-    void seek(double t);
+    VDECODER_RET getNextFrame(bool fileEnded, AVFrame*& desFrame);
+    void setTargetTS(int64_t ts);
     int getVideoWidth() const { return codecContext->width; }
     int getVideoHeight() const { return codecContext->height; }
-    AVRational getTimeBase() const { return videoStream->time_base; }
     
 private:
-    AVFormatContext* formatContext = nullptr;
-    AVStream* videoStream = nullptr;
     AVCodecContext* codecContext = nullptr;
-    AVPacket* packet = nullptr;
+    const AVStream* videoStream = nullptr;
+    std::unique_ptr<PacketRingBuffer>& videoBuffer;
+    PacketPtr packet;
     AVFrame* frame = nullptr;
-    int64_t target_ts = AV_NOPTS_VALUE;
+    int64_t targetTS = AV_NOPTS_VALUE;
+    bool isFlushing = false;
 };
 
 }

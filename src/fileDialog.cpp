@@ -14,7 +14,7 @@ FileDialog::~FileDialog()
 
 void FileDialog::openFile()
 {   
-    const SDL_DialogFileFilter filters[] 
+    static const SDL_DialogFileFilter filters[] 
     {
         {"All media files", "mp4;mov;mkv;m4v;webm;avi;divx;xvid;ogg;mp3;wav;aac;m4a;flac;opus"},
         {"Video files", "mp4;mov;mkv;m4v;webm;avi;divx;xvid;ogg"},

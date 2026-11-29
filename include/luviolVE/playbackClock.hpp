@@ -26,7 +26,7 @@ public:
         }
     }
 
-    void seek(double t)
+    void timeRewind(double t)
     {
         anchorMedia = t;
         anchorWall = now();

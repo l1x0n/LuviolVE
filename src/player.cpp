@@ -1,5 +1,4 @@
 #include <luviolVE/player.hpp>
-#include <utility>
 
 namespace lvlve
 {
@@ -9,48 +8,128 @@ Player::Player()
 {}
 
 void Player::open(const std::string& path)
-{
-    auto newDecoder = std::make_unique<VideoDecoder>(path);
-    auto newRenderer = std::make_unique<VideoRenderer>(newDecoder->getVideoWidth(),
-                                                       newDecoder->getVideoHeight());
+{   
+    auto newDemuxer = std::make_unique<Demuxer>(path, videoBuffer,
+        audioBuffer);
+
+    restore();
+
+    if (newDemuxer->hasVideo())
+    {   
+        videoBuffer = std::make_unique<PacketRingBuffer>
+            (kVideoPacketCapacity, kMaxVideoPacketBytes);
+        auto newVDecoder = std::make_unique<VideoDecoder>
+            (newDemuxer->getVideoStream(), videoBuffer);
+        auto newVRenderer = std::make_unique<VideoRenderer>
+            (newVDecoder->getVideoWidth(), newVDecoder->getVideoHeight());
+        vDecoder = std::move(newVDecoder);
+        vRenderer = std::move(newVRenderer);
+    }
+
+    if (newDemuxer->hasAudio())
+    {
+        audioBuffer = std::make_unique<PacketRingBuffer>
+            (kAudioPacketCapacity, kMaxAudioPacketBytes);
+    }
+
+    demuxer = std::move(newDemuxer);
     
-    decoder = std::move(newDecoder);
-    renderer = std::move(newRenderer);
-
     currentFrame = nullptr;
-    clock.pause();
-    clock.seek(0);
-    ended = false;
 
-    renderer->render(decoder->getNextFrame()); 
+    clock.pause();
+    clock.timeRewind(0);
+    inputEnded = false;
+    playbackEnded = false;
+
+    if (demuxer->hasVideo())
+    {  
+        previewFrame(); 
+    }
+        
+}
+
+void Player::restore()
+{
+    if (videoBuffer)
+        videoBuffer->clear();
+    else
+        videoBuffer = nullptr;
+    vDecoder = nullptr;
+    vRenderer = nullptr;
+    if (audioBuffer)
+        audioBuffer->clear();
+    else
+        audioBuffer = nullptr;
+}
+
+void Player::previewFrame()
+{
+    DEMUX_RET demuxRet = DEMUX_RET::DEFAULT;
+    VDECODER_RET vDecoderRet = VDECODER_RET::DEFAULT;
+
+    if (!demuxer->hasVideo())
+        return;
+
+    while (vDecoderRet != VDECODER_RET::SUCCESSFULLY)
+    {
+        demuxRet = demuxer->readNextPacket();
+        if (demuxRet != DEMUX_RET::SUCCESSFULLY)
+            return;
+        vDecoderRet = vDecoder->getNextFrame(inputEnded, currentFrame);
+    }
+    vRenderer->render(currentFrame); 
+}
+
+void Player::packetReceipt()
+{
+    DEMUX_RET demuxRet = DEMUX_RET::DEFAULT;
+
+    do demuxRet = demuxer->readNextPacket();
+    while (demuxRet == DEMUX_RET::DEFAULT);
+    if (demuxRet == DEMUX_RET::END_OF_FILE) 
+        inputEnded = true;
+}
+
+void Player::vFrameReceipt()
+{
+    VDECODER_RET vDecoderRet = VDECODER_RET::DEFAULT;
+    if (!currentFrame)
+        vDecoderRet = vDecoder->getNextFrame(inputEnded, currentFrame);
+    if (vDecoderRet == VDECODER_RET::END_OF_FILE)
+        playbackEnded = true;
 }
 
 void Player::update()
 {
-    if (!decoder || !renderer)
+    if (!demuxer || !((vDecoder && vRenderer) || aDecoder))
         return;
-    if (!currentFrame)
-        currentFrame = decoder->getNextFrame();
-    if (!currentFrame)
-    {   
-        ended = true;
+
+    packetReceipt();
+    vFrameReceipt();
+
+    if (playbackEnded)
+    {
         clock.pause();
         return;
     }
 
-    int64_t pts = currentFrame->best_effort_timestamp;
-    if (pts * av_q2d(decoder->getTimeBase()) <= clock.time())
+    if (currentFrame)
     {
-        renderer->render(currentFrame);
-        currentFrame = nullptr;
+        double ptsSeconds = currentFrame->best_effort_timestamp *
+            av_q2d(demuxer->getVideoTimeBase());
+        if (ptsSeconds <= clock.time())
+        {
+            vRenderer->render(currentFrame);
+            currentFrame = nullptr;
+        }
     }
 }
 
 void Player::play()
 {
-    if (!decoder)
+    if (!vDecoder)
         return;
-    if (ended)
+    if (playbackEnded)
     {
         seek(0);
     }
@@ -72,12 +151,24 @@ void Player::togglePlay()
 
 void Player::seek(double t)
 {   
-    if (!decoder)
+    if (!(vDecoder || aDecoder))
         return;
-    currentFrame = nullptr; 
-    clock.seek(t);
-    decoder->seek(t);
-    ended = false;
+
+    int64_t targetTS = static_cast<int64_t>(t * AV_TIME_BASE);
+
+    if (targetTS < 0 || targetTS > demuxer->getDurationMedia())
+        return;
+    
+    clock.timeRewind(t);
+    demuxer->seekFile(targetTS);
+    inputEnded = false;
+    playbackEnded = false;
+
+    if (demuxer->hasVideo())
+    {
+        vDecoder->setTargetTS(targetTS);
+        previewFrame();
+    }
 }
 
 }

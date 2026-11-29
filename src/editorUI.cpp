@@ -100,6 +100,9 @@ void EditorUI::preview()
         controller.togglePlay();
     }
 
+    ImGui::SameLine();
+    ImGui::Text("%.2f / %.2f", s.curTime, s.duration);
+
     ImGui::End();
 }
 

@@ -25,12 +25,12 @@ void Application::run()
             if (event.type == SDL_EVENT_QUIT)
                 running = false;
 
-            if (event.type == SDL_EVENT_WINDOW_RESIZED)
-            {
-                int width, height;
-                SDL_GetWindowSizeInPixels(window.getWindow(), &width, &height);
-                glViewport(0, 0, width, height);
-            }
+            // if (event.type == SDL_EVENT_WINDOW_RESIZED)
+            // {
+            //     int width, height;
+            //     SDL_GetWindowSizeInPixels(window.getWindow(), &width, &height);
+            //     glViewport(0, 0, width, height);
+            // }
         }
 
         glClearColor(0.05f, 0.05f, 0.05f, 1.0f);
