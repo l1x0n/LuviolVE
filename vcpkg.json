@@ -1,0 +1,16 @@
+{
+    "dependencies": [
+        "sdl3",
+        {
+            "name": "ffmpeg",
+            "default-features": false,
+            "features": [
+                "avformat",
+                "avcodec",
+                "swscale",
+                "swresample",
+                "x264"
+            ]
+        }
+    ]
+}
