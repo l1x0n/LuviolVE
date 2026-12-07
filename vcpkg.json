@@ -1,6 +1,19 @@
 {
     "dependencies": [
-        "sdl3",
+        {
+            "name": "sdl3",
+	        "default-features": false,
+	        "features": [
+                "wayland",
+                "alsa",
+                "dbus"
+            ],
+            "platform": "linux"
+        },
+        {
+            "name": "sdl3",
+            "platform": "windows"
+        }, 
         {
             "name": "ffmpeg",
             "default-features": false,

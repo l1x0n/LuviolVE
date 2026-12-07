@@ -9,6 +9,7 @@ target_include_directories(glad SYSTEM PUBLIC
 )
 
 target_link_libraries(glad PRIVATE ${CMAKE_DL_LIBS})
+set_target_properties(glad PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # imgui
 add_library(imgui STATIC
