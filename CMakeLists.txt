@@ -51,10 +51,14 @@ install(TARGETS luviolVE
 )
 
 if (WIN32)
+    cmake_path(GET CMAKE_CXX_COMPILER PARENT_PATH _mingw_bin)
+
     install(RUNTIME_DEPENDENCY_SET deps
         PRE_EXCLUDE_REGEXES "api-ms-.*" "ext-ms-.*"
-        POST_EXCLUDE_REGEXES ".*[Ss]ystem32[/\\\\].*\\.dll"
-        DIRECTORIES "$<TARGET_FILE_DIR:luviolVE>"
+        POST_EXCLUDE_REGEXES ".*[Ss][Yy][Ss][Tt][Ee][Mm]32[/\\\\].*\\.dll"
+        DIRECTORIES
+            "${_mingw_bin}"
+            "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin"
         DESTINATION "${CMAKE_INSTALL_BINDIR}"    
     )
 endif()

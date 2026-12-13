@@ -112,7 +112,7 @@ if(VCPKG_DETECTED_CMAKE_C_COMPILER)
     # backend. Using the target cl.exe as HOSTCC produces an ARM64 executable
     # that cannot run on the x64 build host. Disable only that unstable backend
     # for Windows ARM64; 0052 keeps the legacy swscale path linkable.
-    if(VCPKG_HOST_IS_WINDOWS AND VCPKG_DETECTED_MSVC)
+    if(VCPKG_HOST_IS_WINDOWS AND (VCPKG_DETECTED_MSVC OR VCPKG_TARGET_IS_MINGW))
         if(VCPKG_TARGET_ARCHITECTURE MATCHES "^arm64(ec)?$")
             string(APPEND OPTIONS " --disable-unstable")
         else()

@@ -1,0 +1,3 @@
+/external/glad/** linguist-vendored
+/external/imgui/** linguist-vendored
+/cmake/ports/** linguist-vendored
